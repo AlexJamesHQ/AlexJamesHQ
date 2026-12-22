@@ -226,13 +226,13 @@ export const DEFAULT_STATS: StatsData = {
   days: (statsJson as unknown as StatsData).days,
   pins: [
     {
-      name: 'LunarTune',
-      url: 'https://github.com/AlexJamesHQ/LunarTune',
-      text: 'LunarTune is a modern, privacy-respecting YouTube Music streaming client built for Android with Jetpack Compose and Material 3 design guidelines.',
+      name: 'Apple-Music',
+      url: 'https://github.com/AlexJamesHQ/Apple-Music',
+      text: 'Apple Music for Android - an ad-free player with YouTube-powered search and playlists, synced lyrics and a Material 3 Expressive interface.',
       fork: false,
-      stars: 3,
-      language: 'TypeScript',
-      topics: ['android', 'youtube-music', 'jetpack-compose', 'material-3', 'music-player'],
+      stars: 2,
+      language: 'Kotlin',
+      topics: ['android', 'youtube-music', 'kotlin', 'jetpack-compose', 'music-player'],
     },
     {
       name: 'OrionStore',

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import https from 'https';
 import { DEFAULT_PROFILE, DEFAULT_STATS, DEFAULT_PALETTE } from '../src/data/defaultData';
-import { StatsData } from '../src/types';
+import { StatsData, PinnedRepo } from '../src/types';
 import {
   generateHeroSvg,
   generateAboutSvg,
@@ -47,6 +47,83 @@ function httpGet(url: string, token?: string): Promise<any> {
   });
 }
 
+function httpPostJson(url: string, body: unknown, token?: string): Promise<any> {
+  return new Promise((resolve) => {
+    const payload = JSON.stringify(body);
+    const headers: Record<string, string> = {
+      'User-Agent': 'AlexJamesHQ-Profile-Generator',
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(payload).toString(),
+    };
+    if (token) headers['Authorization'] = `bearer ${token}`;
+
+    const req = https.request(url, { method: 'POST', headers }, (res) => {
+      let data = '';
+      res.on('data', (chunk) => (data += chunk));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(data));
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.write(payload);
+    req.end();
+  });
+}
+
+const PINNED_QUERY = `query($login: String!) {
+  user(login: $login) {
+    pinnedItems(first: 6, types: REPOSITORY) {
+      nodes {
+        ... on Repository {
+          name
+          url
+          description
+          stargazerCount
+          isFork
+          primaryLanguage { name }
+          repositoryTopics(first: 6) { nodes { topic { name } } }
+        }
+      }
+    }
+  }
+}`;
+
+/**
+ * The cards on the profile are the repositories pinned on the profile itself, in pinned order.
+ * Reading them here is what makes pinning the only edit that is ever needed: pin a repository
+ * and its card appears on the next run, unpin it and the card goes away. The hand-written list
+ * in defaultData.ts stays as the fallback for the run where the query cannot be answered.
+ */
+async function fetchPinnedRepos(username: string, token?: string): Promise<PinnedRepo[] | null> {
+  if (!token) return null;
+
+  const res = await httpPostJson(
+    'https://api.github.com/graphql',
+    { query: PINNED_QUERY, variables: { login: username } },
+    token
+  );
+  const nodes = res?.data?.user?.pinnedItems?.nodes;
+  if (!Array.isArray(nodes) || nodes.length === 0) return null;
+
+  return nodes
+    .filter((n: any) => n && n.name)
+    .map((n: any) => ({
+      name: n.name,
+      url: n.url || `https://github.com/${username}/${n.name}`,
+      text: n.description || 'No description yet.',
+      fork: Boolean(n.isFork),
+      stars: n.stargazerCount ?? 0,
+      language: n.primaryLanguage?.name || 'Code',
+      topics: (n.repositoryTopics?.nodes || [])
+        .map((t: any) => t.topic?.name)
+        .filter((t: any): t is string => Boolean(t)),
+    }));
+}
+
 async function fetchLiveStats(): Promise<StatsData> {
   const stats: StatsData = JSON.parse(JSON.stringify(DEFAULT_STATS));
   const username = DEFAULT_PROFILE.login || 'AlexJamesHQ';
@@ -78,6 +155,13 @@ async function fetchLiveStats(): Promise<StatsData> {
         }
         return pin;
       });
+    }
+
+    // Pinned repositories win over the hand-written list: the pins are the truth, and both
+    // their order and their contents come straight from the profile.
+    const pinnedRepos = await fetchPinnedRepos(username, token);
+    if (pinnedRepos && pinnedRepos.length > 0) {
+      stats.pins = pinnedRepos;
     }
 
     // Fetch real live contributions and streak from GitHub
