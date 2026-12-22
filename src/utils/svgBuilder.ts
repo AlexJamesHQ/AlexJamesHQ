@@ -308,7 +308,20 @@ export function generateStackSvg(profile: ProfileConfig, p: PaletteTheme): strin
 }
 
 // Helper to pick repo icon
+/**
+ * A card may name its own glyph. The keyword rules read a description, and a description says
+ * what a project is made with more often than what it is: Apple-Music would otherwise draw a
+ * music note, because "music" is in its name. The mark of the platform it belongs to is the
+ * truthful icon there.
+ */
+const PROJECT_ICON_OVERRIDES: Record<string, string> = {
+  'apple music': 'brand:apple',
+};
+
 export function pickProjectIcon(pin: PinnedRepo): string {
+  const byName = PROJECT_ICON_OVERRIDES[pin.name.toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim()];
+  if (byName) return byName;
+
   const hay = ` ${pin.name} ${pin.text} ${(pin.topics || []).join(' ')} `.toLowerCase().replace(/-/g, ' ');
   for (const [keys, name] of ICON_RULES) {
     if (keys.some((k) => hay.includes(k))) {

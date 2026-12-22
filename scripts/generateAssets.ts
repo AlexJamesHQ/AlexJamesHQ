@@ -124,6 +124,35 @@ async function fetchPinnedRepos(username: string, token?: string): Promise<Pinne
     }));
 }
 
+/**
+ * The language bar on the activity card was a fixed list that named no repository and counted no
+ * byte. It is summed here from the languages GitHub reports for the repositories themselves, so
+ * it says what the account is actually written in and moves on its own as the work moves.
+ */
+async function fetchLanguages(repos: any[], token?: string): Promise<[string, number][] | null> {
+  const candidates = repos
+    .filter((r) => r && !r.fork && !r.archived && r.languages_url)
+    .sort((a, b) => (b.size || 0) - (a.size || 0))
+    .slice(0, 25);
+
+  const totals: Record<string, number> = {};
+  for (const repo of candidates) {
+    const langs = await httpGet(repo.languages_url, token);
+    if (langs && typeof langs === 'object') {
+      for (const [name, bytes] of Object.entries(langs)) {
+        totals[name] = (totals[name] || 0) + Number(bytes || 0);
+      }
+    }
+  }
+
+  const top = Object.entries(totals)
+    .filter(([, bytes]) => bytes > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5) as [string, number][];
+
+  return top.length > 0 ? top : null;
+}
+
 async function fetchLiveStats(): Promise<StatsData> {
   const stats: StatsData = JSON.parse(JSON.stringify(DEFAULT_STATS));
   const username = DEFAULT_PROFILE.login || 'AlexJamesHQ';
@@ -155,6 +184,11 @@ async function fetchLiveStats(): Promise<StatsData> {
         }
         return pin;
       });
+    }
+
+    if (Array.isArray(repos)) {
+      const languages = await fetchLanguages(repos, token);
+      if (languages) stats.languages = languages;
     }
 
     // Pinned repositories win over the hand-written list: the pins are the truth, and both
