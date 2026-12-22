@@ -1,7 +1,8 @@
 name: Generate Real-Time Profile Cards
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    # Every hour: a pin that changes is on the profile within the hour, not within six.
+    - cron: '0 * * * *'
   push:
     branches:
       - main

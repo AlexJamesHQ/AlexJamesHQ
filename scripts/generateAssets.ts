@@ -153,10 +153,47 @@ async function fetchLanguages(repos: any[], token?: string): Promise<[string, nu
   return top.length > 0 ? top : null;
 }
 
+/**
+ * The last run wrote what it found into stats.json, and that file is committed. Reading it back
+ * is what makes the fallback truthful: on the run where the API cannot be answered, the cards
+ * keep the pins, the languages and the numbers of the last run instead of a list typed by hand.
+ */
+function readPreviousRun(): Partial<StatsData> {
+  try {
+    const raw = fs.readFileSync(path.join(rootDir, 'src', 'data', 'stats.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 async function fetchLiveStats(): Promise<StatsData> {
   const stats: StatsData = JSON.parse(JSON.stringify(DEFAULT_STATS));
   const username = DEFAULT_PROFILE.login || 'AlexJamesHQ';
   const token = process.env.GITHUB_TOKEN;
+
+  // Everything the last run found is the answer until this run finds something better.
+  const previous = readPreviousRun();
+  const carried: (keyof StatsData)[] = [
+    'stars',
+    'contributions',
+    'repos',
+    'followers',
+    'days',
+    'pins',
+    'languages',
+  ];
+  for (const key of carried) {
+    const value = (previous as any)[key];
+    if (value !== undefined && value !== null) (stats as any)[key] = value;
+  }
+  // The streak block is only written by a run that could read the calendar, so a run that
+  // cannot read it keeps the block the last one wrote rather than an empty card.
+  const previousStreak = (previous as any).streak;
+  if (previousStreak && typeof previousStreak === 'object') {
+    (stats as any).streak = { ...previousStreak };
+  }
 
   try {
     const user = await httpGet(`https://api.github.com/users/${username}`, token);

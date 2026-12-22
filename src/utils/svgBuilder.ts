@@ -316,10 +316,14 @@ export function generateStackSvg(profile: ProfileConfig, p: PaletteTheme): strin
  */
 const PROJECT_ICON_OVERRIDES: Record<string, string> = {
   'apple music': 'brand:apple',
+  'gemini ai': 'brand:googlegemini',
 };
 
 export function pickProjectIcon(pin: PinnedRepo): string {
-  const byName = PROJECT_ICON_OVERRIDES[pin.name.toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim()];
+  const name = pin.name.toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+  const byName =
+    PROJECT_ICON_OVERRIDES[name] ||
+    Object.entries(PROJECT_ICON_OVERRIDES).find(([key]) => name.includes(key))?.[1];
   if (byName) return byName;
 
   const hay = ` ${pin.name} ${pin.text} ${(pin.topics || []).join(' ')} `.toLowerCase().replace(/-/g, ' ');
